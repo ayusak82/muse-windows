@@ -58,6 +58,9 @@
     if (r && r.reason === 'no-release') return '配布元のフィードを取得できませんでした（未公開かオフライン）。';
     if (r && r.reason === 'download-failed') return 'ダウンロードに失敗しました。通信環境を確認してもう一度試してください。';
     if (r && r.reason === 'extract-failed') return 'ダウンロードしたファイルの解凍に失敗しました。もう一度試してください。';
+    if (r && r.reason === 'no-setup') return 'このプラグインに初期設定はありません。';
+    if (r && r.reason === 'prompt-missing') return '初期設定ファイルが見つかりませんでした。プラグインを最新版にアップデートしてください。';
+    if (r && r.reason === 'not-installed') return 'プラグインが見つかりませんでした。';
     if (r && r.reason === 'no-uninstaller') return 'アンインストーラーが見つかりませんでした。Windows の設定から削除してください。';
     if (r && r.reason === 'delete-failed') return 'フォルダを削除できませんでした。プラグインを停止してからもう一度試してください。';
     return 'うまくいきませんでした。もう一度試してください。';
@@ -108,6 +111,12 @@
       b3.textContent = 'アップデートあり';
       row.appendChild(b3);
     }
+    if (p.hasSetup && p.setupDone) {
+      const b4 = document.createElement('span');
+      b4.className = 'badge run';
+      b4.textContent = '初期設定済み';
+      row.appendChild(b4);
+    }
     body.appendChild(row);
 
     if (p.description) {
@@ -150,6 +159,20 @@
       } else {
         addBtn('起動', '', () => window.plugins.start(p.id), '起動しました');
         addBtn('開く', 'sub2', () => window.plugins.open(p.id), '');
+      }
+      if (p.hasSetup) {
+        const sb = btn(p.setupDone ? '初期設定をやり直す' : '初期設定', '', async () => {
+          busy[p.id] = true;
+          render(lastData);
+          const r = await window.plugins.runSetup(p.id);
+          busy[p.id] = false;
+          msgs[p.id] = (r && r.ok)
+            ? (r.filled ? 'Muse の画面の入力欄に初期設定プロンプトを入れました。内容を確認して送信してください' : '初期設定プロンプトをコピーしました。Muse の画面で新しいチャットを開いて貼り付けてください')
+            : errText(r);
+          refresh();
+        });
+        sb.disabled = isBusy || downloading;
+        actions.appendChild(sb);
       }
       const un = btn('アンインストール', 'danger', () => {
         if (!confirm(p.name + ' をアンインストールしますか？' + (p.source === 'folder' ? '（plugins フォルダから削除されます）' : ''))) return;
