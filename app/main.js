@@ -3,7 +3,7 @@
 // - ログインは公式ページ上で行う。パスワードを扱う・抜き取る仕組みは一切ない。
 // - 公式アプリとして配布しない。YTV2 と同じ Electron + NSIS 構成。
 // - Mac版専用の機能（どこでも音声入力／クイックチャット／Mac連携など）は再現できない。
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -520,6 +520,8 @@ async function getPluginsList() {
       running,
       latestVersion,
       updateAvailable,
+      hasSetup: !!(m.setup && m.setup.promptFile),
+      setupDone: isPluginSetupDone(m.id, m.setup && m.setup.version),
       downloadPercent: pluginDownloads.has(m.id) ? pluginDownloads.get(m.id) : null,
     });
   }
@@ -573,6 +575,60 @@ async function pluginUninstall(id) {
   if (id === 'muse-link') return uninstallLinkLegacy();
   return { ok: true };
 }
+
+// ---- プラグイン初期設定（setup 宣言のあるプラグイン） ----
+// プラグインの muse-plugin.json に setup.promptFile がある場合、その
+// プロンプト文を Muse の画面へ渡して初期設定を始める。確実に届ける
+// ためクリップボードへ必ずコピーし、入力欄への自動入力はベスト
+// エフォートで行う（自動送信はしない。ユーザーが確認して送る）。
+function pluginSetupStatePath() { return path.join(app.getPath('userData'), 'plugin-setup-state.json'); }
+function loadPluginSetupState() {
+  try { return JSON.parse(fs.readFileSync(pluginSetupStatePath(), 'utf8')); } catch { return {}; }
+}
+function isPluginSetupDone(id, setupVersion) {
+  const s = loadPluginSetupState()[id];
+  return !!(s && (setupVersion == null || s.version === setupVersion));
+}
+function markPluginSetupDone(id, setupVersion) {
+  const all = loadPluginSetupState();
+  all[id] = { version: setupVersion == null ? null : setupVersion, at: new Date().toISOString() };
+  try { fs.writeFileSync(pluginSetupStatePath(), JSON.stringify(all, null, 2), 'utf8'); } catch {}
+}
+function fillComposerScript(promptText) {
+  const script = "(function(){try{var els=document.querySelectorAll('textarea,[contenteditable=\"true\"]');for(var i=0;i<els.length;i++){var el=els[i];var r=el.getBoundingClientRect();if(r.width>100&&r.height>10){el.focus();if(el.tagName==='TEXTAREA'){var setter=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;setter.call(el,__PROMPT__);el.dispatchEvent(new Event('input',{bubbles:true}));}else{document.execCommand('insertText',false,__PROMPT__);}return true;}}return false;}catch(e){return false;}})()";
+  return script.split('__PROMPT__').join(JSON.stringify(promptText));
+}
+async function pluginRunSetup(id) {
+  const p = findPlugin(id);
+  if (!p) return { ok: false, reason: 'not-installed' };
+  const setup = p.manifest.setup;
+  if (!setup || !setup.promptFile) return { ok: false, reason: 'no-setup' };
+  let promptText = '';
+  try { promptText = fs.readFileSync(path.join(p.dir, setup.promptFile), 'utf8'); } catch {}
+  if (!promptText.trim()) return { ok: false, reason: 'prompt-missing' };
+  clipboard.writeText(promptText);
+  if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+  mainWindow.show();
+  mainWindow.focus();
+  let filled = false;
+  try {
+    const wc = mainWindow.webContents;
+    if (!String(wc.getURL() || '').startsWith('https://muse.ai')) {
+      await new Promise((resolve) => {
+        const done = () => resolve();
+        wc.once('did-finish-load', done);
+        setTimeout(done, 8000);
+        wc.loadURL(MUSE_URL);
+      });
+    }
+    for (let i = 0; i < 3 && !filled; i++) {
+      filled = await wc.executeJavaScript(fillComposerScript(promptText), true).catch(() => false);
+      if (!filled) await new Promise((r) => setTimeout(r, 1200));
+    }
+  } catch {}
+  markPluginSetupDone(id, setup.version);
+  return { ok: true, filled: !!filled };
+}
 function openPluginsWindow() {
   if (pluginsWindow && !pluginsWindow.isDestroyed()) { pluginsWindow.focus(); return pluginsWindow; }
   pluginsWindow = new BrowserWindow({
@@ -597,6 +653,7 @@ ipcMain.handle('plugins:uninstall', (e, id) => pluginUninstall(id));
 ipcMain.handle('plugins:start', (e, id) => pluginStart(id));
 ipcMain.handle('plugins:stop', (e, id) => pluginStop(id));
 ipcMain.handle('plugins:open', (e, id) => pluginOpen(id));
+ipcMain.handle('plugins:run-setup', (e, id) => pluginRunSetup(id));
 ipcMain.handle('plugins:open-folder', () => shell.openPath(getPluginsDir()));
 
 // 自動更新：GitHub Releases（配布リポジトリ yorukaze-luru/muse-windows）の
