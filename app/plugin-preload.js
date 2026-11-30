@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('plugins', {
   start: (id) => ipcRenderer.invoke('plugins:start', id),
   stop: (id) => ipcRenderer.invoke('plugins:stop', id),
   open: (id) => ipcRenderer.invoke('plugins:open', id),
+  runSetup: (id) => ipcRenderer.invoke('plugins:run-setup', id),
   openFolder: () => ipcRenderer.invoke('plugins:open-folder'),
 });
