@@ -1,53 +1,36 @@
-# Muse Windows版（非公式・個人利用）
+# Muse Windows版 安全強化版（非公式・個人利用）
 
 > **これは公式アプリではありません。** Muse / Meta 公式とは関係のない、個人が制作した非公式アプリです。
+> [yorukaze-luru/muse-windows](https://github.com/yorukaze-luru/muse-windows) v1.2.1 のフォークに、安全強化を加えたものです。
 
-Muse（muse.ai）を Windows の単独ウィンドウで使えるようにする、非公式の個人制作アプリです。ログインは公式ページ上で行います（パスワードを扱う仕組みはありません）。
+Muse（muse.ai）を Windows の単独ウィンドウで使えるようにする Electron ラッパーです。ログインは公式ページ上で行います（パスワードを扱う仕組みはありません）。
+
+## 上流版からの変更点（安全強化）
+
+- **プラグイン機能を全面的に削除しました。** `plugins` フォルダの走査、プラグインEXEの自動起動、署名なしzipのダウンロード／展開、Muse Link のカタログ・旧形式検出、レジストリ照会、プロセス終了処理はすべてありません。本体は子プロセスを一切起動しません。
+- **自動更新の参照先をこのフォーク（ayusak82/muse-windows）の Releases に変更しました。** 上流作者のリリースは自動では入りません。
+- **ポップアップ／画面遷移の許可を厳格化しました。** URLに `auth` や `login` が含まれるだけで許可する上流のフォールバックを削除し、許可ドメイン（muse.ai とログイン用IDプロバイダ）のみアプリ内で開きます。それ以外は既定ブラウザで開きます。
+- **Web権限は既定で拒否します。** 例外は muse.ai 上でのマイク（音声入力）のみです。
+- **開発者ツールメニューを削除し、Electron の sandbox を有効化しました。**
+- アプリ名と `appId` を変更しました（`com.ayusak82.muse-windows-hardened`、v1.3.0〜）。
 
 ## ダウンロード
 
-Releases からどうぞ。
+このフォークの Releases からどうぞ（ビルドは GitHub Actions で行われます）。
 
 | ファイル | 内容 |
 |---|---|
-| `Muse-Windows-Setup-x.y.z.zip` | Muse アプリのインストーラー（zip を解凍して実行。自動更新あり） |
+| `Muse-Windows-Setup-x.y.z.zip` | インストーラー（zipを解凍して実行。自動更新あり） |
 | `Muse-Windows-Portable-x.y.z.zip` | インストール不要の単一EXE版（別リリース `portable-vx.y.z`、自動更新なし） |
-| `Muse-Plugin-Template.zip` | プラグイン作成用のサンプル一式 |
-
-## ドキュメント（Wiki）
-
-使い方の詳細は [Wiki](https://github.com/yorukaze-luru/muse-windows/wiki) にあります。
-
-- [インストールと初期セットアップ](https://github.com/yorukaze-luru/muse-windows/wiki/インストールと初期セットアップ)
-- [Muse Link のセットアップ](https://github.com/yorukaze-luru/muse-windows/wiki/Muse-Link-のセットアップ)
-- [プラグインの使い方](https://github.com/yorukaze-luru/muse-windows/wiki/プラグインの使い方)
-- [プラグインの作り方](https://github.com/yorukaze-luru/muse-windows/wiki/プラグインの作り方)
-- [トラブルシューティング](https://github.com/yorukaze-luru/muse-windows/wiki/トラブルシューティング)
-
-## プラグイン（Muse Link）
-
-Muse があなたの PC のフォルダで作業できるようにする連携エージェント「Muse Link」は、別リポジトリ [yorukaze-luru/muse-link](https://github.com/yorukaze-luru/muse-link) で配布しています。
-
-- プラグインは、アプリの実行フォルダにある `plugins` フォルダにフォルダ単位で置く方式です。プラグイン管理ページ（メニュー「プラグイン」→「プラグイン管理を開く」）が自動で認識して一覧に出します
-- Muse Link のインストール／アップデートはプラグイン管理ページから行えます（GitHub Releases から取得して `plugins` フォルダへ展開します）
-- エージェントは本体アプリの起動中のみ動作し、本体を終了するとエージェントも終了します
-- 自作プラグインも同じ形式で作れます。Releases の `Muse-Plugin-Template.zip` がサンプルです
-
-## 自動更新
-
-- Muse アプリ: このリポジトリの Releases を参照して自動更新します（インストーラー版のみ）
-- Muse Link: muse-link リポジトリの Releases（link.yml フィード）をプラグインページが参照します
-- ポータブル版は自動更新しません
 
 ## 注意
 
 - 未署名のため、Windows SmartScreen の警告が出ることがあります
 - 非公式・個人利用のプロジェクトです。Muse / Meta 公式とは関係ありません
-- Mac 版 Muse の専用機能（どこでも音声入力など）は再現できません
+- Mac版 Muse の専用機能（どこでも音声入力など）は再現できません
+- プラグイン（Muse Link 等）は使えません。必要な場合は上流版を検討してください
 
 ## 構成
 
 - `app/` — Muse アプリ（Electron ラッパー）
-- `plugin-template/` — プラグイン作成用サンプルの原稿（リリースに zip で付きます）
-- Muse Link は別リポジトリ（yorukaze-luru/muse-link）に分離しました
-- リリースは GitHub Actions で自動化しています（バージョンを上げると、ビルドからリリースページの作成まで自動で進みます）
+- リリースは GitHub Actions で自動化しています
